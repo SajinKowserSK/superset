@@ -15,15 +15,15 @@
 # specific language governing permissions and limitations
 # under the License.
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 
-def test_prune_cutoff_is_naive_utc() -> None:
+def test_prune_cutoff_is_utc() -> None:
     """
-    The retention cutoff is a naive UTC datetime matching how Log.dttm is
-    stored (datetime.utcnow, no tzinfo). Using a timezone-aware cutoff would
-    raise "operator does not exist: timestamp without time zone" on PostgreSQL.
+    The retention cutoff is a timezone-aware UTC datetime.
+    SQLAlchemy and the database driver handle the conversion to
+    the column's type (timestamp without time zone) transparently.
     """
     from superset.commands.logs.prune import LogPruneCommand
 
@@ -46,9 +46,9 @@ def test_prune_cutoff_is_naive_utc() -> None:
         LogPruneCommand(retention_period_days=30).run()
 
     cutoff = captured["cutoff"]
-    # The cutoff must be timezone-naive to match Log.dttm column type.
-    assert cutoff.tzinfo is None
+    # The cutoff uses timezone-aware UTC.
+    assert cutoff.tzinfo == timezone.utc
 
-    expected = datetime.utcnow() - timedelta(days=30)
+    expected = datetime.now(tz=timezone.utc) - timedelta(days=30)
     # Allow a small delta for execution time between computing the two values.
     assert abs((cutoff - expected).total_seconds()) < 60
