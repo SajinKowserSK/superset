@@ -418,8 +418,12 @@ def export_dashboard_yaml(
     if dashboard.json_metadata:
         try:
             json_metadata = superset_json.loads(dashboard.json_metadata)
-        except Exception:
-            logger.debug("Could not parse json_metadata")
+        except (ValueError, TypeError):
+            logger.warning(
+                "Could not parse json_metadata for dashboard %s",
+                dashboard.id,
+                exc_info=True,
+            )
 
     # Remap native filters
     native_filters = json_metadata.get("native_filter_configuration", [])

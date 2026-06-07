@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from sqlalchemy.exc import StatementError
@@ -32,6 +33,8 @@ from superset.daos.base import BaseDAO
 from superset.extensions import db
 from superset.semantic_layers.models import SemanticLayer, SemanticView
 from superset.utils import json
+
+logger = logging.getLogger(__name__)
 
 
 class SemanticLayerDAO(BaseDAO[SemanticLayer], AbstractSemanticLayerDAO):
@@ -50,6 +53,7 @@ class SemanticLayerDAO(BaseDAO[SemanticLayer], AbstractSemanticLayerDAO):
                 .one_or_none()
             )
         except (ValueError, StatementError):
+            logger.debug("Invalid UUID format for semantic layer lookup: %s", uuid_str)
             return None
 
     @classmethod
@@ -129,6 +133,7 @@ class SemanticViewDAO(BaseDAO[SemanticView], AbstractSemanticViewDAO):
             try:
                 parsed = json.loads(value)
             except (TypeError, ValueError):
+                logger.debug("Failed to parse configuration JSON: %s", value[:100])
                 return {}
             return parsed if isinstance(parsed, dict) else {}
         return {}

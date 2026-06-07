@@ -990,6 +990,8 @@ class CertificationMixin:
         try:
             return json.loads(self.extra)
         except (TypeError, json.JSONDecodeError):
+            if self.extra:
+                logger.debug("Failed to parse 'extra' JSON field: %s", self.extra[:100])
             return {}
 
     @property

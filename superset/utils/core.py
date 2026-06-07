@@ -606,7 +606,8 @@ def sanitize_url(url: str) -> str:
         # Block everything else (javascript:, data:, etc.)
         return ""
 
-    except Exception:
+    except (ValueError, TypeError) as ex:
+        logger.debug("URL sanitization failed for input: %s", ex)
         return ""
 
 

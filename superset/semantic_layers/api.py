@@ -160,11 +160,12 @@ def _parse_partial_config(
     try:
         return config_class.model_validate(config)
     except (PydanticValidationError, ValueError):
-        pass
+        logger.debug("Strict config validation failed, trying partial validation")
 
     try:
         return config_class.model_validate(config, context={"partial": True})
     except (PydanticValidationError, ValueError):
+        logger.debug("Partial config validation also failed for %s", config_class)
         return None
 
 

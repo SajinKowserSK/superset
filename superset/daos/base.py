@@ -264,6 +264,7 @@ class BaseDAO(CoreBaseDAO[T], Generic[T]):
                 try:
                     return uuid_lib.UUID(value)
                 except (ValueError, AttributeError):
+                    logger.debug("Invalid UUID value '%s' for column conversion", value)
                     return None
         return value
 

@@ -624,4 +624,5 @@ class TrinoEngineSpec(PrestoBaseEngineSpec):
         try:
             return super().get_indexes(database, inspector, table)
         except NoSuchTableError:
+            logger.debug("Table %s not found when fetching indexes", table)
             return []

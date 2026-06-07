@@ -231,7 +231,7 @@ class GetCombinedDatasourceListCommand(BaseCommand):
                 try:
                     database_id = int(value)
                 except (TypeError, ValueError):
-                    pass
+                    logger.debug("Invalid database filter value: %s", value)
             elif col == "semantic_layer_uuid" and value is not None:
                 semantic_layer_uuid = str(value)
 
