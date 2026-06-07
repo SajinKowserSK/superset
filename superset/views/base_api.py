@@ -35,7 +35,7 @@ from flask_appbuilder.models.sqla.filters import FilterStartsWith
 from flask_appbuilder.models.sqla.interface import SQLAInterface
 from flask_babel import lazy_gettext as _
 from marshmallow import fields, Schema
-from sqlalchemy import and_, distinct, func
+from sqlalchemy import and_, distinct, func, or_
 from sqlalchemy.orm.query import Query
 
 from superset import is_feature_enabled
@@ -195,6 +195,74 @@ class BaseFavoriteFilter(BaseFilter):  # pylint: disable=too-few-public-methods
         if value:
             return query.filter(and_(self.model.id.in_(users_favorite_query)))
         return query.filter(and_(~self.model.id.in_(users_favorite_query)))
+
+
+class BaseCreatedByMeFilter(BaseFilter):  # pylint: disable=too-few-public-methods
+    """
+    Base filter for listing resources created or changed by the logged-in user.
+    Subclasses must set ``arg_name`` and ``model``.
+    """
+
+    name = _("Created by me")
+    arg_name = ""
+    model: type[Model] = Model
+
+    def apply(self, query: Query, value: Any) -> Query:
+        return query.filter(
+            or_(
+                self.model.created_by_fk  # pylint: disable=comparison-with-callable
+                == get_user_id(),
+                self.model.changed_by_fk  # pylint: disable=comparison-with-callable
+                == get_user_id(),
+            )
+        )
+
+
+class BaseHasCreatedByFilter(BaseFilter):  # pylint: disable=too-few-public-methods
+    """
+    Base filter for listing resources that have (or lack) a ``created_by`` user.
+    Subclasses must set ``arg_name`` and ``model``.
+    """
+
+    name = _("Has created by")
+    arg_name = ""
+    model: type[Model] = Model
+
+    def apply(self, query: Query, value: Any) -> Query:
+        if value is True:
+            return query.filter(and_(self.model.created_by_fk.isnot(None)))
+        if value is False:
+            return query.filter(and_(self.model.created_by_fk.is_(None)))
+        return query
+
+
+class BaseCertifiedFilter(BaseFilter):  # pylint: disable=too-few-public-methods
+    """
+    Base filter for listing resources that are (or are not) certified.
+    Requires the model to have a ``certified_by`` column.
+    Subclasses must set ``arg_name`` and ``model``.
+    """
+
+    name = _("Is certified")
+    arg_name = ""
+    model: type[Model] = Model
+
+    def apply(self, query: Query, value: Any) -> Query:
+        if value is True:
+            return query.filter(
+                and_(
+                    self.model.certified_by.isnot(None),
+                    self.model.certified_by != "",
+                )
+            )
+        if value is False:
+            return query.filter(
+                or_(
+                    self.model.certified_by.is_(None),
+                    self.model.certified_by == "",
+                )
+            )
+        return query
 
 
 class BaseSupersetApiMixin:

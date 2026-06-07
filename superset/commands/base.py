@@ -14,12 +14,20 @@
 # KIND, either express or implied.  See the License for the
 # specific language governing permissions and limitations
 # under the License.
+import logging
 from abc import ABC, abstractmethod
-from typing import Any, Optional
+from functools import partial
+from typing import Any, ClassVar, Optional
 
+from flask_appbuilder import Model
 from flask_appbuilder.security.sqla.models import User
 
+from superset.commands.exceptions import CommandException
 from superset.commands.utils import compute_owner_list, populate_owner_list
+from superset.daos.base import BaseDAO
+from superset.utils.decorators import on_error, transaction
+
+logger = logging.getLogger(__name__)
 
 
 class BaseCommand(ABC):
@@ -41,6 +49,41 @@ class BaseCommand(ABC):
         Will raise exception if validation fails
         :raises: CommandException
         """
+
+
+class BulkDeleteCommand(BaseCommand):
+    """
+    Shared base for commands that delete one or more models by ID.
+
+    Subclasses must set:
+      - ``dao``: the DAO class (must expose ``find_by_ids`` / ``delete``)
+      - ``not_found``: the exception raised when any ID is missing
+      - ``delete_failed``: the exception used by the ``@transaction`` wrapper
+    """
+
+    dao: ClassVar[type[BaseDAO[Any]]]
+    not_found: ClassVar[type[CommandException]]
+    delete_failed: ClassVar[type[CommandException]]
+
+    def __init__(self, model_ids: list[int]) -> None:
+        self._model_ids = model_ids
+        self._models: list[Model] | None = None
+
+    def run(self) -> None:
+        wrapped = transaction(
+            on_error=partial(on_error, reraise=self.delete_failed),
+        )(self._do_run)
+        wrapped(self)
+
+    def _do_run(self) -> None:
+        self.validate()
+        assert self._models
+        self.dao.delete(self._models)
+
+    def validate(self) -> None:
+        self._models = self.dao.find_by_ids(self._model_ids)
+        if not self._models or len(self._models) != len(self._model_ids):
+            raise self.not_found()
 
 
 class CreateMixin:  # pylint: disable=too-few-public-methods
